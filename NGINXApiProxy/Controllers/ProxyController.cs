@@ -1,30 +1,23 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Headers;
+using NGINXApiProxy.Services;
 
 namespace NGINXApiProxy.Controllers
 {
     /// <summary>
     /// Controller responsável por receber requisições autenticadas via OAuth2
-    /// e fazer proxy para APIs de backend, adicionando a chave de assinatura.
+    /// e delegar o encaminhamento para o IProxyService.
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Produces("application/json")]
     public class ProxyController : ControllerBase
     {
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IConfiguration _configuration;
-        private readonly ILogger<ProxyController> _logger;
+        private readonly IProxyService _proxyService;
 
-        public ProxyController(
-            IHttpClientFactory httpClientFactory,
-            IConfiguration configuration,
-            ILogger<ProxyController> logger)
+        public ProxyController(IProxyService proxyService)
         {
-            _httpClientFactory = httpClientFactory;
-            _configuration = configuration;
-            _logger = logger;
+            _proxyService = proxyService;
         }
 
         /// <summary>
@@ -32,7 +25,8 @@ namespace NGINXApiProxy.Controllers
         /// Requer autenticação via Bearer Token (OAuth2).
         /// Adiciona automaticamente o cabeçalho Ocp-Apim-Subscription-Key.
         /// </summary>
-        /// <param name="backendUrl">URL completa do endpoint de backend para onde a requisição será encaminhada.</param>
+        /// <param name="agente">Alias do serviço de backend cadastrado em BackendApi:BackendUrls no appsettings.json.</param>
+        /// <param name="path">Caminho relativo a ser concatenado à URL base do agente (ex: /v1/clientes/123/pedidos).</param>
         /// <returns>Resposta do backend.</returns>
         [HttpGet("forward")]
         [Authorize]
@@ -40,9 +34,9 @@ namespace NGINXApiProxy.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status502BadGateway)]
-        public async Task<IActionResult> ForwardGet([FromQuery] string backendUrl)
+        public async Task<IActionResult> ForwardGet([FromQuery] string agente, [FromQuery] string path = "")
         {
-            return await ForwardRequest(HttpMethod.Get, backendUrl, null);
+            return await Dispatch(HttpMethod.Get, agente, path, null);
         }
 
         /// <summary>
@@ -50,7 +44,8 @@ namespace NGINXApiProxy.Controllers
         /// Requer autenticação via Bearer Token (OAuth2).
         /// Adiciona automaticamente o cabeçalho Ocp-Apim-Subscription-Key.
         /// </summary>
-        /// <param name="backendUrl">URL completa do endpoint de backend para onde a requisição será encaminhada.</param>
+        /// <param name="agente">Alias do serviço de backend cadastrado em BackendApi:BackendUrls no appsettings.json.</param>
+        /// <param name="path">Caminho relativo a ser concatenado à URL base do agente (ex: /v1/clientes/123/pedidos).</param>
         /// <param name="body">Corpo da requisição em formato JSON.</param>
         /// <returns>Resposta do backend.</returns>
         [HttpPost("forward")]
@@ -59,9 +54,9 @@ namespace NGINXApiProxy.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status502BadGateway)]
-        public async Task<IActionResult> ForwardPost([FromQuery] string backendUrl, [FromBody] object? body)
+        public async Task<IActionResult> ForwardPost([FromQuery] string agente, [FromQuery] string path = "", [FromBody] object? body = null)
         {
-            return await ForwardRequest(HttpMethod.Post, backendUrl, body);
+            return await Dispatch(HttpMethod.Post, agente, path, body);
         }
 
         /// <summary>
@@ -69,7 +64,8 @@ namespace NGINXApiProxy.Controllers
         /// Requer autenticação via Bearer Token (OAuth2).
         /// Adiciona automaticamente o cabeçalho Ocp-Apim-Subscription-Key.
         /// </summary>
-        /// <param name="backendUrl">URL completa do endpoint de backend para onde a requisição será encaminhada.</param>
+        /// <param name="agente">Alias do serviço de backend cadastrado em BackendApi:BackendUrls no appsettings.json.</param>
+        /// <param name="path">Caminho relativo a ser concatenado à URL base do agente (ex: /v1/clientes/123/pedidos).</param>
         /// <param name="body">Corpo da requisição em formato JSON.</param>
         /// <returns>Resposta do backend.</returns>
         [HttpPut("forward")]
@@ -78,9 +74,9 @@ namespace NGINXApiProxy.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status502BadGateway)]
-        public async Task<IActionResult> ForwardPut([FromQuery] string backendUrl, [FromBody] object? body)
+        public async Task<IActionResult> ForwardPut([FromQuery] string agente, [FromQuery] string path = "", [FromBody] object? body = null)
         {
-            return await ForwardRequest(HttpMethod.Put, backendUrl, body);
+            return await Dispatch(HttpMethod.Put, agente, path, body);
         }
 
         /// <summary>
@@ -88,7 +84,8 @@ namespace NGINXApiProxy.Controllers
         /// Requer autenticação via Bearer Token (OAuth2).
         /// Adiciona automaticamente o cabeçalho Ocp-Apim-Subscription-Key.
         /// </summary>
-        /// <param name="backendUrl">URL completa do endpoint de backend para onde a requisição será encaminhada.</param>
+        /// <param name="agente">Alias do serviço de backend cadastrado em BackendApi:BackendUrls no appsettings.json.</param>
+        /// <param name="path">Caminho relativo a ser concatenado à URL base do agente (ex: /v1/clientes/123/pedidos).</param>
         /// <returns>Resposta do backend.</returns>
         [HttpDelete("forward")]
         [Authorize]
@@ -96,60 +93,23 @@ namespace NGINXApiProxy.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status502BadGateway)]
-        public async Task<IActionResult> ForwardDelete([FromQuery] string backendUrl)
+        public async Task<IActionResult> ForwardDelete([FromQuery] string agente, [FromQuery] string path = "")
         {
-            return await ForwardRequest(HttpMethod.Delete, backendUrl, null);
+            return await Dispatch(HttpMethod.Delete, agente, path, null);
         }
 
-        private async Task<IActionResult> ForwardRequest(HttpMethod method, string backendUrl, object? body)
+        private async Task<IActionResult> Dispatch(HttpMethod method, string agente, string path, object? body)
         {
-            if (string.IsNullOrWhiteSpace(backendUrl))
-                return BadRequest(new { error = "O parâmetro 'backendUrl' é obrigatório." });
+            if (string.IsNullOrWhiteSpace(agente))
+                return BadRequest(new { error = "O parâmetro 'agente' é obrigatório." });
 
-            if (!Uri.TryCreate(backendUrl, UriKind.Absolute, out var uri) ||
-                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                return BadRequest(new { error = "O parâmetro 'backendUrl' deve ser uma URL absoluta válida (http ou https)." });
+            var authHeader = Request.Headers.Authorization.ToString();
+            var result = await _proxyService.ForwardAsync(method, agente, path, authHeader, body);
 
-            var subscriptionKey = _configuration["BackendApi:SubscriptionKey"];
-            if (string.IsNullOrWhiteSpace(subscriptionKey))
-            {
-                _logger.LogError("BackendApi:SubscriptionKey não configurada.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Configuração de chave de assinatura ausente." });
-            }
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { error = result.ErrorMessage });
 
-            try
-            {
-                var client = _httpClientFactory.CreateClient("BackendClient");
-                var request = new HttpRequestMessage(method, uri);
-
-                // Adiciona a chave de assinatura do backend
-                request.Headers.Add("Ocp-Apim-Subscription-Key", subscriptionKey);
-
-                // Propaga o token Bearer do usuário autenticado
-                var authHeader = Request.Headers.Authorization.ToString();
-                if (!string.IsNullOrEmpty(authHeader))
-                    request.Headers.Authorization = AuthenticationHeaderValue.Parse(authHeader);
-
-                // Propaga o corpo da requisição, se houver
-                if (body != null)
-                {
-                    var json = System.Text.Json.JsonSerializer.Serialize(body);
-                    request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-                }
-
-                _logger.LogInformation("Encaminhando {Method} para {Url}", method, uri);
-
-                var response = await client.SendAsync(request);
-                var content = await response.Content.ReadAsStringAsync();
-                var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/json";
-
-                return Content(content, contentType);
-            }
-            catch (HttpRequestException ex)
-            {
-                _logger.LogError(ex, "Erro ao encaminhar requisição para {Url}", backendUrl);
-                return StatusCode(StatusCodes.Status502BadGateway, new { error = "Erro ao conectar ao backend.", details = ex.Message });
-            }
+            return Content(result.Content, result.ContentType);
         }
     }
 }

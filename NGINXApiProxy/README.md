@@ -93,10 +93,23 @@ Cada entrada é composta por:
 
 | Método | Rota | Descrição |
 |---|---|---|
-| `GET` | `/api/Proxy/forward?backendUrl={url}` | Encaminha GET para o backend |
-| `POST` | `/api/Proxy/forward?backendUrl={url}` | Encaminha POST com body JSON |
-| `PUT` | `/api/Proxy/forward?backendUrl={url}` | Encaminha PUT com body JSON |
-| `DELETE` | `/api/Proxy/forward?backendUrl={url}` | Encaminha DELETE para o backend |
+| `GET` | `/api/Proxy/forward?agente={alias}&path={rota}` | Encaminha GET para o backend |
+| `POST` | `/api/Proxy/forward?agente={alias}&path={rota}` | Encaminha POST com body JSON |
+| `PUT` | `/api/Proxy/forward?agente={alias}&path={rota}` | Encaminha PUT com body JSON |
+| `DELETE` | `/api/Proxy/forward?agente={alias}&path={rota}` | Encaminha DELETE para o backend |
+
+### Parâmetros
+
+| Parâmetro | Obrigatório | Descrição |
+|---|---|---|
+| `agente` | Sim | Alias do serviço cadastrado em `BackendApi:BackendUrls` no `appsettings.json` |
+| `path` | Não | Caminho relativo concatenado à URL base (ex: `/v1/clientes/123/pedidos`) |
+
+**Exemplo de chamada:**
+```
+GET /api/Proxy/forward?agente=servico-pedidos&path=/v1/clientes/123/itens
+→ encaminha para: https://api.empresa.com/pedidos/v1/clientes/123/itens
+```
 
 Todos os endpoints exigem **Bearer Token** no cabeçalho `Authorization`.
 

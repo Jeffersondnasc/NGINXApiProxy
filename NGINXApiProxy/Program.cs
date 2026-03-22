@@ -11,6 +11,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 // -------------------------------------------------------
+// Services
+// -------------------------------------------------------
+builder.Services.AddScoped<NGINXApiProxy.Services.IProxyService, NGINXApiProxy.Services.ProxyService>();
+
+// -------------------------------------------------------
 // HttpClient com política de resiliência básica
 // -------------------------------------------------------
 builder.Services.AddHttpClient("BackendClient", client =>
