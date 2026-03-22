@@ -1,0 +1,28 @@
+## .NET / C#
+bin/
+obj/
+*.user
+*.suo
+*.vs/
+.vs/
+*.log
+
+## Rider / JetBrains
+.idea/
+
+## VS Code
+.vscode/
+
+## Publicação / pacotes
+publish/
+*.nupkg
+
+## Segredos e ambientes
+appsettings.Production.json
+appsettings.Local.json
+*.pfx
+*.key
+
+## OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+@NGINXApiProxy_HostAddress = http://localhost:5149
+
+GET {{NGINXApiProxy_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
