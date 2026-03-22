@@ -123,3 +123,9 @@ O arquivo `nginx.conf` na raiz do repositório contém um exemplo completo de co
 - Proxy reverso para o Swagger UI
 
 Substitua `sua.api.com` pelo seu domínio real e configure os certificados TLS em `/etc/nginx/ssl/`.
+
+Contato: jeffersondnasc@gmail.com
+
+
+<img width="1916" height="773" alt="image" src="https://github.com/user-attachments/assets/e9cb6c04-2609-431a-9601-99e9d8e59bba" />
+
